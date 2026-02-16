@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>七年级英语单词刷题神器（分组闯关版）</title>
+    <style>
+        body {
+            font-family: "微软雅黑", Arial, sans-serif;
+            background-color: #f8f9fa;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            width: 100%;
+            max-width: 800px;
+        }
+        .tips-bar {
+            background-color: #fff3cd;
+            color: #856000;
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            font-size: 14px;
+            text-align: center;
+        }
+        .control-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            background-color: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .group-select {
+            padding: 8px 12px;
+            font-size: 16px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+        }
+        .stats {
+            font-size: 16px;
+            color: #333;
+        }
+        .pron-bar {
+            background-color: #6495ed;
+            color: white;
+            padding: 20px;
+            border-radius: 8px 8px 0 0;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            font-size: 20px;
+            justify-content: center;
+        }
+        .pron-btn {
+            background: #4169e1;
+            border: 1px solid white;
+            color: white;
+            font-size: 18px;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .pron-btn:hover {
+            background: #191970;
+        }
+        .options {
+            background-color: white;
+            border-radius: 0 0 8px 8px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .option {
+            background-color: #f1f1f1;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 20px;
+            transition: background-color 0.2s;
+        }
+        .option:hover {
+            background-color: #e1e1e1;
+        }
+        .option.correct {
+            background-color: #2ecc71;
+            color: white;
+        }
+        .option.incorrect {
+            background-color: #e74c3c;
+            color: white;
+        }
+        .unit-tip {
+            font-size: 18px;
+            color: #666;
+            margin-bottom: 10px;
+            text-align: center;
+            font-weight: 500;
+        }
+        .progress {
+            margin-top: 20px;
+            font-size: 18px;
+            color: #7f8c8d;
+            text-align: center;
+        }
+        .next-btn {
+            margin-top: 20px;
+            padding: 12px 24px;
+            background-color: #2ecc71;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            cursor: pointer;
+            display: block;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .next-btn:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        .lock-tip {
+            color: #e74c3c;
+            text-align: center;
+            margin: 20px 0;
+            font-size: 18px;
+            padding: 15px;
+            background-color: #ffebee;
+            border-radius: 8px;
+        }
+        .audio-error {
+            color: #dc3545;
+            text-align: center;
+            margin: 10px 0;
+            font-size: 14px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="tips-bar">
+            ⚠️ 先点击发音按钮听单词，然后选择正确的中文意思
+        </div>
+        
+        <div class="control-bar">
+            <select class="group-select" id="groupSelect" disabled>
+                <option value="">请选择分组</option>
+            </select>
+            <div class="stats" id="statsText">当前组：1 | 正确率：0% | 已答题：0/0</div>
+        </div>
+
+        <div class="lock-tip" id="lockTip" style="display: none;">
+            ❗ 必须刷完本组且正确率≥90%才能解锁下一组！
+        </div>
+
+        <div class="unit-tip" id="unitTip">单元：---</div>
+        
+        <div class="pron-bar">
+            <button class="pron-btn" id="usPron">美音 🔊</button>
+            <button class="pron-btn" id="ukPron">英音 🔊</button>
+        </div>
+        
+        <div class="audio-error" id="audioError">
+            ❌ 发音播放失败，请检查浏览器声音权限或换Chrome/Edge浏览器
+        </div>
+
+        <div class="options" id="options"></div>
+        <div class="progress" id="progressText">进度：0/0</div>
+        <button class="next-btn" id="nextBtn" disabled>下一题</button>
+    </div>
+
+<script>
+const GROUP_SIZE = 30;
+const MIN_PASS_RATE = 0.9;
+const MAX_OPEN_TIMES = 3;
+
+const fullWordList = [
+{ unit: "Starter Unit 1", english: "unit", chinese: "单元" },
+{ unit: "Starter Unit 1", english: "starter unit", chinese: "过渡单元" },
+{ unit: "Starter Unit 1", english: "section", chinese: "部分；地区" },
+{ unit: "Starter Unit 1", english: "greet", chinese: "招呼；问候" },
+{ unit: "Starter Unit 1", english: "spell", chinese: "用字母拼；拼写" },
+{ unit: "Starter Unit 1", english: "start", chinese: "开始；着手" },
+{ unit: "Starter Unit 1", english: "conversation", chinese: "谈话；交谈" },
+{ unit: "Starter Unit 1", english: "oh", chinese: "哦；啊" },
+{ unit: "Starter Unit 1", english: "bell", chinese: "铃(声)；钟(声)" },
+{ unit: "Starter Unit 1", english: "need", chinese: "需要" },
+{ unit: "Starter Unit 1", english: "you're welcome", chinese: "别客气；不用谢" },
+{ unit: "Starter Unit 2", english: "bottle", chinese: "瓶子" },
+{ unit: "Starter Unit 2", english: "eraser", chinese: "橡皮" },
+{ unit: "Starter Unit 2", english: "key", chinese: "钥匙；关键" },
+{ unit: "Starter Unit 2", english: "thing", chinese: "东西；事情" },
+{ unit: "Starter Unit 3", english: "fun", chinese: "乐趣；快乐；有趣的；使人快乐的" },
+{ unit: "Starter Unit 3", english: "yard", chinese: "院子；园圃" },
+{ unit: "Starter Unit 3", english: "carrot", chinese: "胡萝卜" },
+{ unit: "Starter Unit 3", english: "goose", chinese: "鹅" },
+{ unit: "Starter Unit 3", english: "count", chinese: "数数" },
+{ unit: "Starter Unit 3", english: "another", chinese: "另一；又一(人或事物)" },
+{ unit: "Starter Unit 3", english: "else", chinese: "其他的；别的" },
+{ unit: "Starter Unit 3", english: "look at", chinese: "看；瞧" },
+{ unit: "Unit 1", english: "make friends", chinese: "交朋友" },
+{ unit: "Unit 1", english: "get to know", chinese: "认识；了解" },
+{ unit: "Unit 1", english: "each", chinese: "每个；各自" },
+{ unit: "Unit 1", english: "other", chinese: "另外的人(或物)；另外的；其他的" },
+{ unit: "Unit 1", english: "each other", chinese: "互相；彼此" },
+{ unit: "Unit 1", english: "full", chinese: "完整的；满的" },
+{ unit: "Unit 1", english: "full name", chinese: "全名" },
+{ unit: "Unit 1", english: "grade", chinese: "年级；等级" },
+{ unit: "Unit 1", english: "last name", chinese: "姓氏" },
+{ unit: "Unit 1", english: "classmate", chinese: "同班同学" },
+{ unit: "Unit 1", english: "class teacher", chinese: "班主任" },
+{ unit: "Unit 1", english: "first name", chinese: "名字" },
+{ unit: "Unit 1", english: "mistake", chinese: "错误；失误" },
+{ unit: "Unit 1", english: "country", chinese: "国家" },
+{ unit: "Unit 1", english: "same", chinese: "相同的" },
+{ unit: "Unit 1", english: "twin", chinese: "双胞胎之一；双胞胎之一的" },
+{ unit: "Unit 1", english: "both", chinese: "两个；两个都" },
+{ unit: "Unit 1", english: "band", chinese: "乐队" },
+{ unit: "Unit 1", english: "pot", chinese: "锅" },
+{ unit: "Unit 1", english: "a lot", chinese: "很；非常" },
+{ unit: "Unit 1", english: "tofu", chinese: "豆腐" },
+{ unit: "Unit 1", english: "parrot", chinese: "鹦鹉" },
+{ unit: "Unit 1", english: "guitar", chinese: "吉他" },
+{ unit: "Unit 1", english: "tennis", chinese: "网球" },
+{ unit: "Unit 1", english: "post", chinese: "帖子；邮政；邮寄；发布" },
+{ unit: "Unit 1", english: "even", chinese: "甚至；连；愈加" },
+{ unit: "Unit 1", english: "hey", chinese: "嘿；喂" },
+{ unit: "Unit 1", english: "play the guitar", chinese: "弹吉他" },
+{ unit: "Unit 1", english: "would", chinese: "想(用于礼貌地邀请或向某人提供某物)；将会" },
+{ unit: "Unit 1", english: "would ('d) like to", chinese: "表示愿意、喜欢" },
+{ unit: "Unit 1", english: "information", chinese: "信息；消息" },
+{ unit: "Unit 1", english: "hobby", chinese: "业余爱好" },
+{ unit: "Unit 2", english: "mean", chinese: "意思是；打算" },
+{ unit: "Unit 2", english: "husband", chinese: "丈夫" },
+{ unit: "Unit 2", english: "bat", chinese: "球棒；球拍" },
+{ unit: "Unit 2", english: "ping-pong bat", chinese: "乒乓球拍" },
+{ unit: "Unit 2", english: "play ping-pong", chinese: "打乒乓球" },
+{ unit: "Unit 2", english: "every day", chinese: "每天" },
+{ unit: "Unit 2", english: "together", chinese: "在一起；共同" },
+{ unit: "Unit 2", english: "fishing rod", chinese: "钓竿" },
+{ unit: "Unit 2", english: "spend", chinese: "花(时间、钱等)" },
+{ unit: "Unit 2", english: "a lot of / lots of", chinese: "大量；许多" },
+{ unit: "Unit 2", english: "really", chinese: "非常；确实；真正地" },
+{ unit: "Unit 2", english: "activity", chinese: "活动" },
+{ unit: "Unit 2", english: "chess", chinese: "国际象棋" },
+{ unit: "Unit 2", english: "Chinese chess", chinese: "中国象棋" },
+{ unit: "Unit 2", english: "funny", chinese: "好笑的；奇怪的" },
+{ unit: "Unit 2", english: "laugh", chinese: "笑；发笑；笑声" },
+{ unit: "Unit 2", english: "different", chinese: "不同的" },
+{ unit: "Unit 2", english: "violin", chinese: "小提琴" },
+{ unit: "Unit 2", english: "have fun", chinese: "玩得高兴" },
+{ unit: "Unit 2", english: "pink", chinese: "粉红色(的)" },
+{ unit: "Unit 2", english: "hat", chinese: "帽子" },
+{ unit: "Unit 2", english: "handsome", chinese: "英俊的" },
+{ unit: "Unit 2", english: "knee", chinese: "膝；膝盖" },
+{ unit: "Unit 2", english: "at night", chinese: "在夜晚" },
+{ unit: "Unit 2", english: "in the middle", chinese: "中间；中部" },
+{ unit: "Unit 2", english: "grandchild", chinese: "(外)孙子；(外)孙女" },
+{ unit: "Unit 2", english: "son", chinese: "儿子" },
+{ unit: "Unit 2", english: "next to", chinese: "紧邻；在……近旁" },
+{ unit: "Unit 2", english: "hike", chinese: "远足；徒步旅行" },
+{ unit: "Unit 2", english: "go hiking", chinese: "远足；徒步旅行" },
+{ unit: "Unit 3", english: "hall", chinese: "礼堂；大厅" },
+{ unit: "Unit 3", english: "dining hall", chinese: "餐厅" },
+{ unit: "Unit 3", english: "in front of", chinese: "在……前面" },
+{ unit: "Unit 3", english: "building", chinese: "建筑物；房子" },
+{ unit: "Unit 3", english: "across", chinese: "过；穿过" },
+{ unit: "Unit 3", english: "across from", chinese: "在对面" },
+{ unit: "Unit 3", english: "field", chinese: "场地；田地" },
+{ unit: "Unit 3", english: "sports field", chinese: "运动场" },
+{ unit: "Unit 3", english: "gym", chinese: "体育馆；健身房；(尤指学校的)体育活动" },
+{ unit: "Unit 3", english: "office", chinese: "办公室" },
+{ unit: "Unit 3", english: "large", chinese: "大的；大号的" },
+{ unit: "Unit 3", english: "special", chinese: "特别的；特殊的" },
+{ unit: "Unit 3", english: "smart", chinese: "智能的；聪明的" },
+{ unit: "Unit 3", english: "whiteboard", chinese: "白板；白色书写板" },
+{ unit: "Unit 3", english: "put up", chinese: "张贴；搭建" },
+{ unit: "Unit 3", english: "important", chinese: "重要的" },
+{ unit: "Unit 3", english: "notice", chinese: "通知；注意；注意到；意识到" },
+{ unit: "Unit 3", english: "locker", chinese: "有锁存物柜；寄物柜" },
+{ unit: "Unit 3", english: "drawer", chinese: "抽屉" },
+{ unit: "Unit 3", english: "at the back (of)", chinese: "在(……)后面" },
+{ unit: "Unit 3", english: "corner", chinese: "角；墙角；街角" },
+{ unit: "Unit 3", english: "bookcase", chinese: "书架；书柜" },
+{ unit: "Unit 3", english: "screen", chinese: "屏幕；银幕" },
+{ unit: "Unit 3", english: "at school", chinese: "在学校" },
+{ unit: "Unit 3", english: "modern", chinese: "现代的；当代的" },
+{ unit: "Unit 3", english: "do exercises", chinese: "做体操" },
+{ unit: "Unit 3", english: "amazing", chinese: "令人惊奇(惊喜或惊叹)的" },
+{ unit: "Unit 3", english: "raise", chinese: "使升高；提高" },
+{ unit: "Unit 3", english: "flag", chinese: "旗；旗帜" },
+{ unit: "Unit 3", english: "most", chinese: "大多数；最多；最大；最" },
+{ unit: "Unit 3", english: "change", chinese: "改变；变化" },
+{ unit: "Unit 3", english: "seat", chinese: "座位" },
+{ unit: "Unit 3", english: "delicious", chinese: "美味的；可口的" },
+{ unit: "Unit 4", english: "wear", chinese: "穿；戴" },
+{ unit: "Unit 4", english: "uniform", chinese: "校服；制服" },
+{ unit: "Unit 4", english: "tell", chinese: "讲述；告诉" },
+{ unit: "Unit 4", english: "rule", chinese: "规则；规章" },
+{ unit: "Unit 4", english: "library", chinese: "图书馆" },
+{ unit: "Unit 4", english: "noise", chinese: "声音；噪音" },
+{ unit: "Unit 4", english: "noisy", chinese: "吵闹的" },
+{ unit: "Unit 4", english: "quiet", chinese: "安静的" },
+{ unit: "Unit 4", english: "should", chinese: "应该" },
+{ unit: "Unit 4", english: "keep", chinese: "保持；保留" },
+{ unit: "Unit 4", english: "walk", chinese: "行走；步行" },
+{ unit: "Unit 4", english: "sidewalk", chinese: "人行道" },
+{ unit: "Unit 4", english: "careful", chinese: "小心的；仔细的" },
+{ unit: "Unit 4", english: "look out", chinese: "小心；留神" },
+{ unit: "Unit 4", english: "cross", chinese: "横过；越过" },
+{ unit: "Unit 4", english: "street", chinese: "街道" },
+{ unit: "Unit 4", english: "light", chinese: "灯；光线；轻的" },
+{ unit: "Unit 4", english: "crosswalk", chinese: "人行横道" },
+{ unit: "Unit 4", english: "wait", chinese: "等待；等候" },
+{ unit: "Unit 4", english: "stop", chinese: "停止；车站" },
+{ unit: "Unit 4", english: "safety", chinese: "安全" },
+{ unit: "Unit 4", english: "dangerous", chinese: "危险的" },
+{ unit: "Unit 4", english: "play with", chinese: "玩；玩弄" },
+{ unit: "Unit 4", english: "fire", chinese: "火；开火" },
+{ unit: "Unit 4", english: "water", chinese: "水；给……浇水" },
+{ unit: "Unit 4", english: "yourself", chinese: "你自己" },
+{ unit: "Unit 4", english: "child", chinese: "儿童" },
+{ unit: "Unit 4", english: "trouble", chinese: "麻烦；困难" },
+{ unit: "Unit 4", english: "myself", chinese: "我自己" },
+{ unit: "Unit 4", english: "safe", chinese: "安全的" },
+{ unit: "Unit 4", english: "remember", chinese: "记住" },
+{ unit: "Unit 4", english: "move", chinese: "移动" },
+{ unit: "Unit 4", english: "smoke", chinese: "吸烟；烟" },
+{ unit: "Unit 4", english: "sign", chinese: "标志；信号" },
+{ unit: "Unit 4", english: "rubbish", chinese: "垃圾" },
+{ unit: "Unit 4", english: "litter", chinese: "乱扔垃圾；垃圾" },
+{ unit: "Unit 4", english: "park", chinese: "公园；停车" },
+{ unit: "Unit 4", english: "pick", chinese: "采；摘；挑选" },
+{ unit: "Unit 4", english: "pick flowers", chinese: "摘花" },
+{ unit: "Unit 4", english: "look after", chinese: "照顾；照看" },
+{ unit: "Unit 4", english: "take care of", chinese: "照顾；照料" },
+{ unit: "Unit 4", english: "people", chinese: "人们；人" },
+{ unit: "Unit 4", english: "helpful", chinese: "有帮助的；有用的" },
+{ unit: "Unit 4", english: "ill", chinese: "生病的" },
+{ unit: "Unit 4", english: "blind", chinese: "失明的；瞎的" },
+{ unit: "Unit 4", english: "old", chinese: "年老的；旧的" },
+{ unit: "Unit 4", english: "home", chinese: "家；到家" },
+{ unit: "Unit 4", english: "kind", chinese: "善良的；和蔼的；种类" },
+{ unit: "Unit 5", english: "drama", chinese: "戏剧；戏剧表演" },
+{ unit: "Unit 5", english: "play Chinese chess", chinese: "下中国象棋" },
+{ unit: "Unit 5", english: "feeling", chinese: "感觉；情感" },
+{ unit: "Unit 5", english: "news", chinese: "消息；新闻" },
+{ unit: "Unit 5", english: "musical", chinese: "音乐的；有音乐天赋的" },
+{ unit: "Unit 5", english: "musical instrument", chinese: "乐器" },
+{ unit: "Unit 5", english: "exactly", chinese: "正是如此；准确地" },
+{ unit: "Unit 5", english: "drum", chinese: "鼓" },
+{ unit: "Unit 5", english: "ability", chinese: "能力；才能" },
+{ unit: "Unit 5", english: "paint", chinese: "用颜料画；在……上刷油漆；油漆；涂料" },
+{ unit: "Unit 5", english: "climb", chinese: "攀登；爬" },
+{ unit: "Unit 5", english: "more", chinese: "更多(的)" },
+{ unit: "Unit 5", english: "act", chinese: "扮演；行动；(戏剧等)一幕；行动" },
+{ unit: "Unit 5", english: "act out", chinese: "表演" },
+{ unit: "Unit 5", english: "at home", chinese: "在家里" },
+{ unit: "Unit 5", english: "interested", chinese: "感兴趣的" },
+{ unit: "Unit 5", english: "interested in", chinese: "对……感兴趣" },
+{ unit: "Unit 5", english: "nature", chinese: "自然界；大自然" },
+{ unit: "Unit 5", english: "beef", chinese: "牛肉" },
+{ unit: "Unit 5", english: "soon", chinese: "不久；很快" },
+{ unit: "Unit 5", english: "than", chinese: "比(用以引出比较的第二部分)" },
+{ unit: "Unit 5", english: "more than", chinese: "多于" },
+{ unit: "Unit 5", english: "mind", chinese: "头脑；心思" },
+{ unit: "Unit 5", english: "fall", chinese: "进入；掉落；跌倒；(美式)秋天" },
+{ unit: "Unit 5", english: "fall in love with", chinese: "爱上……" },
+{ unit: "Unit 5", english: "take photos / take a photo", chinese: "拍照" },
+{ unit: "Unit 5", english: "collect", chinese: "收集；采集" },
+{ unit: "Unit 5", english: "insect", chinese: "昆虫" },
+{ unit: "Unit 5", english: "discover", chinese: "发现；发觉" },
+{ unit: "Unit 5", english: "wildlife", chinese: "野生动物；野生生物" },
+{ unit: "Unit 6", english: "make use of", chinese: "使用……；利用……" },
+{ unit: "Unit 6", english: "shower", chinese: "淋浴；淋浴器；洗淋浴" },
+{ unit: "Unit 6", english: "take a shower", chinese: "洗淋浴" },
+{ unit: "Unit 6", english: "get dressed", chinese: "穿衣服" },
+{ unit: "Unit 6", english: "brush", chinese: "(用刷子)刷；刷子；画笔" },
+{ unit: "Unit 6", english: "tooth", chinese: "牙齿" },
+{ unit: "Unit 6", english: "duty", chinese: "值班；职责" },
+{ unit: "Unit 6", english: "on duty", chinese: "值班" },
+{ unit: "Unit 6", english: "usually", chinese: "通常地；一般地" },
+{ unit: "Unit 6", english: "get up", chinese: "起床；站起" },
+{ unit: "Unit 6", english: "reporter", chinese: "记者" },
+{ unit: "Unit 6", english: "around", chinese: "大约；环绕；到处" },
+{ unit: "Unit 6", english: "homework", chinese: "家庭作业" },
+{ unit: "Unit 6", english: "go to bed", chinese: "上床睡觉" },
+{ unit: "Unit 6", english: "saying", chinese: "谚语；格言" },
+{ unit: "Unit 6", english: "rise", chinese: "起床；升起；增长；增加；增强" },
+{ unit: "Unit 6", english: "stay", chinese: "停留；待" },
+{ unit: "Unit 6", english: "routine", chinese: "常规" },
+{ unit: "Unit 6", english: "restaurant", chinese: "餐馆；餐厅" },
+{ unit: "Unit 6", english: "housework", chinese: "家务劳动" },
+{ unit: "Unit 6", english: "while", chinese: "一段时间；一会儿；在……期间；当……的时候" },
+{ unit: "Unit 6", english: "weekend", chinese: "周末" },
+{ unit: "Unit 6", english: "daily", chinese: "每日的；日常的" },
+{ unit: "Unit 6", english: "daily routine", chinese: "日常生活" },
+{ unit: "Unit 6", english: "only", chinese: "只；仅" },
+{ unit: "Unit 6", english: "break", chinese: "休息；间断；(使)破碎；损坏" },
+{ unit: "Unit 6", english: "Finnish", chinese: "芬兰语；芬兰的；芬兰人的；芬兰语的" },
+{ unit: "Unit 6", english: "finish", chinese: "结束；完成" },
+{ unit: "Unit 6", english: "hockey", chinese: "曲棍球" },
+{ unit: "Unit 6", english: "ice hockey", chinese: "冰球运动；冰上曲棍球" },
+{ unit: "Unit 6", english: "already", chinese: "已经；早已" },
+{ unit: "Unit 6", english: "dark", chinese: "昏暗的；深色的" },
+{ unit: "Unit 6", english: "outside", chinese: "在外面；外面的；在……外面" },
+{ unit: "Unit 6", english: "prepare", chinese: "把……预备好；准备" },
+{ unit: "Unit 7", english: "celebrate", chinese: "庆祝；庆贺" },
+{ unit: "Unit 7", english: "surprise", chinese: "惊奇；惊讶；使感到意外" },
+{ unit: "Unit 7", english: "something", chinese: "某事；某物" },
+{ unit: "Unit 7", english: "sale", chinese: "出售；销售" },
+{ unit: "Unit 7", english: "kilo", chinese: "千克；公斤" },
+{ unit: "Unit 7", english: "yogurt", chinese: "酸奶" },
+{ unit: "Unit 7", english: "total", chinese: "总数；合计；总的；全体的" },
+{ unit: "Unit 7", english: "price", chinese: "价格" },
+{ unit: "Unit 7", english: "balloon", chinese: "气球" },
+{ unit: "Unit 7", english: "chocolate", chinese: "巧克力" },
+{ unit: "Unit 7", english: "pizza", chinese: "比萨饼" },
+{ unit: "Unit 7", english: "list", chinese: "列表；列清单；名单；清单" },
+{ unit: "Unit 7", english: "own", chinese: "自己的；本人的" },
+{ unit: "Unit 7", english: "example", chinese: "例子；范例" },
+{ unit: "Unit 7", english: "for example", chinese: "例如" },
+{ unit: "Unit 7", english: "language", chinese: "语言" },
+{ unit: "Unit 7", english: "international", chinese: "国际的" },
+{ unit: "Unit 7", english: "mark", chinese: "做记号；纪念；打分；记号" },
+{ unit: "Unit 7", english: "date", chinese: "日期；日子" },
+{ unit: "Unit 7", english: "national", chinese: "国家的；民族的" },
+{ unit: "Unit 7", english: "found", chinese: "创建；创立" },
+{ unit: "Unit 7", english: "meaningful", chinese: "重要的；重大的" },
+{ unit: "Unit 7", english: "make a wish", chinese: "许愿" },
+{ unit: "Unit 7", english: "village", chinese: "村庄；村镇" },
+{ unit: "Unit 7", english: "grow", chinese: "成长；长大；增长" },
+{ unit: "Unit 7", english: "blow", chinese: "吹；刮" },
+{ unit: "Unit 7", english: "blow out", chinese: "吹灭" },
+{ unit: "Unit 7", english: "enjoy", chinese: "享受……的乐趣；喜欢" },
+{ unit: "Unit 7", english: "height", chinese: "身高；高度" },
+{ unit: "Unit 7", english: "later", chinese: "以后(的)；后来(的)" },
+{ unit: "Unit 7", english: "next time", chinese: "下次" },
+{ unit: "Unit 7", english: "whom", chinese: "谁；什么人" }
+];
+
+// 随机数组
+function shuffleArray(arr) {
+    let a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+}
+
+// 分组
+function splitIntoGroups(list, size) {
+    let shuffled = shuffleArray(list);
+    let groups = [];
+    for (let i = 0; i < shuffled.length; i += size) {
+        groups.push(shuffled.slice(i, i + size));
+    }
+    return groups;
+}
+
+// 打开次数逻辑
+let openTimes = parseInt(localStorage.getItem('openTimes') || 0);
+openTimes += 1;
+localStorage.setItem('openTimes', openTimes);
+
+let needReset = openTimes > MAX_OPEN_TIMES;
+
+if (needReset) {
+    localStorage.removeItem('englishWordStudyProgress_v4');
+    localStorage.setItem('openTimes', 1);
+    alert('已重新打开超过3次，进度已重置');
+}
+
+// 正式初始化
+const wordGroups = splitIntoGroups(fullWordList, GROUP_SIZE);
+const STORAGE_KEY = 'englishWordStudyProgress_v4';
+
+function getProgress() {
+    let d = localStorage.getItem(STORAGE_KEY);
+    if (d) return JSON.parse(d);
+    return { currentGroup: 0, groupProgress: {}, unlockedGroups: [0] };
+}
+
+function saveProgress(d) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
+}
+
+let progress = getProgress();
+let currentGroupIndex = progress.currentGroup;
+let currentWordInGroup = 0;
+let answered = false;
+
+const groupSelect = document.getElementById('groupSelect');
+const statsText = document.getElementById('statsText');
+const lockTip = document.getElementById('lockTip');
+const unitTip = document.getElementById('unitTip');
+const optionsContainer = document.getElementById('options');
+const progressText = document.getElementById('progressText');
+const nextBtn = document.getElementById('nextBtn');
+const usBtn = document.getElementById('usPron');
+const ukBtn = document.getElementById('ukPron');
+const audioError = document.getElementById('audioError');
+
+function updateGroupSelect() {
+    groupSelect.innerHTML = '';
+    progress.unlockedGroups.forEach(g => {
+        let opt = document.createElement('option');
+        opt.value = g;
+        opt.textContent = `第${g+1}组（${wordGroups[g].length}词）`;
+        if (g == currentGroupIndex) opt.selected = true;
+        groupSelect.appendChild(opt);
+    });
+    groupSelect.disabled = false;
+}
+
+function updateStats() {
+    let total = wordGroups[currentGroupIndex].length;
+    let stat = progress.groupProgress[currentGroupIndex] || {answered:0, correct:0};
+    let rate = stat.answered == 0 ? 0 : Math.round(stat.correct / stat.answered * 100);
+    statsText.textContent = `第${currentGroupIndex+1}组｜正确率：${rate}%｜已答：${stat.answered}/${total}`;
+
+    let isLastUnlocked = (currentGroupIndex === progress.unlockedGroups[progress.unlockedGroups.length-1]);
+    let isGroupFinished = stat.answered >= total;
+    let pass = rate >= MIN_PASS_RATE * 100;
+    lockTip.style.display = (isLastUnlocked && !(isGroupFinished && pass)) ? 'block' : 'none';
+}
+
+function genOptions(correct) {
+    let opts = [correct.chinese];
+    while (opts.length < 4) {
+        let w = fullWordList[Math.floor(Math.random()*fullWordList.length)];
+        if (!opts.includes(w.chinese)) opts.push(w.chinese);
+    }
+    return opts.sort(() => Math.random()-0.5);
+}
+
+function render() {
+    let g = wordGroups[currentGroupIndex];
+    if (!g || g.length === 0) return;
+    answered = false;
+    nextBtn.disabled = true;
+    let w = g[currentWordInGroup];
+    
+    // 只显示单元
+    unitTip.textContent = `单元：${w.unit}`;
+    
+    let opts = genOptions(w);
+    optionsContainer.innerHTML = '';
+    opts.forEach(o => {
+        let div = document.createElement('div');
+        div.className = 'option';
+        div.textContent = o;
+        div.onclick = () => check(o, w.chinese, div);
+        optionsContainer.appendChild(div);
+    });
+    progressText.textContent = `本组进度：${currentWordInGroup+1}/${g.length}`;
+    updateStats();
+    audioError.style.display = 'none';
+}
+
+function check(sel, ans, el) {
+    if (answered) return;
+    answered = true;
+    if (!progress.groupProgress[currentGroupIndex]) {
+        progress.groupProgress[currentGroupIndex] = {answered:0, correct:0};
+    }
+    let s = progress.groupProgress[currentGroupIndex];
+    s.answered++;
+    if (sel === ans) {
+        el.classList.add('correct');
+        s.correct++;
+    } else {
+        el.classList.add('incorrect');
+        document.querySelectorAll('.option').forEach(x => {
+            if (x.textContent === ans) x.classList.add('correct');
+        });
+    }
+    saveProgress(progress);
+    nextBtn.disabled = false;
+    updateStats();
+}
+
+function nextWord() {
+    let g = wordGroups[currentGroupIndex];
+    currentWordInGroup = (currentWordInGroup + 1) % g.length;
+    render();
+}
+
+function playPronunciation(langType) {
+    audioError.style.display = 'none';
+    let currentWord = wordGroups[currentGroupIndex][currentWordInGroup];
+    if (!currentWord) return;
+    let url = `https://dict.youdao.com/dictvoice?type=${langType}&audio=${encodeURIComponent(currentWord.english)}`;
+    let audio = new Audio(url);
+    audio.play().catch(err => {
+        audioError.style.display = 'block';
+    });
+}
+
+groupSelect.onchange = (e) => {
+    let g = Number(e.target.value);
+    if (!progress.unlockedGroups.includes(g)) {
+        alert("必须刷完本组且正确率≥90%才能解锁！");
+        return;
+    }
+    currentGroupIndex = g;
+    currentWordInGroup = 0;
+    progress.currentGroup = g;
+    saveProgress(progress);
+    render();
+};
+
+nextBtn.onclick = nextWord;
+usBtn.onclick = () => playPronunciation(2);
+ukBtn.onclick = () => playPronunciation(1);
+
+updateGroupSelect();
+render();
+
+document.body.addEventListener('click', function(){}, { once: true });
+</script>
+</body>
+</html>
